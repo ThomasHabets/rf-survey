@@ -805,6 +805,7 @@ dependencies = [
  "rustradio",
  "rustradio_macros",
  "stderrlog",
+ "tempfile",
 ]
 
 [[package]]

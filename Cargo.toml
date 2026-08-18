@@ -19,3 +19,4 @@ rustfft = "6.4.1"
 rustradio = { version = "0.18.2", features = ["uhd"] }
 rustradio_macros = "0.18.2"
 stderrlog = "0.6.0"
+tempfile = "3.27.0"
