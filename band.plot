@@ -1,9 +1,9 @@
-#!/usr/bin/gnuplot
+#!/usr/bin/env gnuplot
 #
 # Example:
 #
 # ```
-# uhd_rf_survey --start-frequency 5.15G --stop-frequency 5.895G --output power-5GHz.txt --sample-rate 8M --summarize
+# rf-survey --start-frequency 2.4G --stop-frequency 2.5G --output power-2.4GHz.txt --sample-rate 8M --summarize
 # [… press Ctrl-C after a while …]
 # gnuplot -e 'survey_data="power-2.4GHz.txt"' band.plot
 # ```
