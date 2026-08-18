@@ -16,6 +16,8 @@ jobs:
 
     steps:
     - uses: actions/checkout@v4
+    - name: apt update
+      run: sudo apt update
     - name: Install deps
       run: sudo apt install libuhd-dev
     - name: Build
