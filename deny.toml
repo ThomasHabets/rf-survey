@@ -5,7 +5,6 @@ no-default-features = false
 [advisories]
 ignore = [
        "RUSTSEC-2026-0543", # chrono, because stderrlog
-       "RUSTSEC-2026-0542", # humantime
 ]
 
 [licenses]

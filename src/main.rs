@@ -14,7 +14,7 @@ use rustfft::FftPlanner;
 
 use rustradio::block::{Block, BlockRet};
 use rustradio::blocks::{UhdDevice, UhdSource};
-use rustradio::graph::{CancellationToken, GraphRunner};
+use rustradio::graph::{CancellationToken, GraphRunner, GraphBuildExt, GraphBuild, GraphStats};
 use rustradio::mtgraph::MTGraph;
 use rustradio::parse_frequency;
 use rustradio::stream::{ReadStream, TagValue};
@@ -87,17 +87,17 @@ struct Opt {
     fixed_lo_offset: bool,
 
     /// Time spent at each tuner center.
-    #[arg(long, value_parser = humantime::parse_duration, default_value = "200ms")]
+    #[arg(long, value_parser = rustradio::parse_duration, default_value = "200ms")]
     dwell: Duration,
 
     /// Samples this long after each retune are discarded.
     ///
     /// B200 low-IF timed retunes can remain transient for more than 50 ms.
-    #[arg(long, value_parser = humantime::parse_duration, default_value = "70ms")]
+    #[arg(long, value_parser = rustradio::parse_duration, default_value = "70ms")]
     settle: Duration,
 
     /// How far ahead each timed tune is submitted to UHD.
-    #[arg(long, value_parser = humantime::parse_duration, default_value = "50ms")]
+    #[arg(long, value_parser = rustradio::parse_duration, default_value = "50ms")]
     command_lead: Duration,
 
     /// FFT length.
@@ -235,7 +235,7 @@ impl ScanPlan {
 struct SpectrumAverager {
     sample_rate: f64,
     fft_size: usize,
-    window: Vec<f32>,
+    window: Box<[f32]>,
     window_energy: f64,
     fft: Arc<dyn rustfft::Fft<f32>>,
     frame: Vec<Complex>,
@@ -829,7 +829,7 @@ impl SurveySink {
 impl Block for SurveySink {
     fn work(&mut self) -> rustradio::Result<BlockRet<'_>> {
         self.check_controller()?;
-        let (input, tags) = self.src.read_buf()?;
+        let input = self.src.read_buf()?;
         if input.is_empty() {
             return Ok(BlockRet::WaitForStream(&self.src, 1));
         }
@@ -837,9 +837,8 @@ impl Block for SurveySink {
         // the stream full long enough for the USRP transport to overflow.
         let available = input.slice();
         let samples = &available[..available.len().min(SURVEY_WORK_SAMPLES)];
-        let mut tags = tags
+        let mut tags = input.tags()
             .into_iter()
-            .filter(|tag| tag.pos() < samples.len())
             .peekable();
         let mut anchor_time = self.next_time_ns;
         let mut anchor_pos = 0usize;
@@ -900,7 +899,8 @@ impl Block for SurveySink {
             self.next_time_ns = anchor_time.checked_add(offset_ns as i64);
         }
         let count = samples.len();
-        input.consume(count);
+        drop(tags);
+        input.consume_discard_tags(count);
         if done {
             self.finish_output()?;
             Ok(BlockRet::EOF)
@@ -1251,7 +1251,7 @@ fn main() -> Result<()> {
         .checked_add(lead_ns.checked_mul(2).context("command lead overflow")?)
         .context("survey start time overflow")?;
     let (controller_events_tx, controller_events_rx) = mpsc::channel();
-    graph.add(Box::new(SurveySink::new(
+    graph.add(SurveySink::new(
         prev,
         &opt.output,
         Arc::clone(&plan),
@@ -1269,7 +1269,7 @@ fn main() -> Result<()> {
             summarize: opt.summarize,
         },
         controller_events_rx,
-    )?));
+    )?);
 
     let cancel = graph.cancel_token();
     let ctrlc_cancel = cancel.clone();
