@@ -4,23 +4,23 @@ use std::collections::BTreeMap;
 use std::io::{BufWriter, Write};
 use std::num::NonZeroU64;
 use std::path::{Path, PathBuf};
-use std::sync::{mpsc, Arc};
+use std::sync::{Arc, mpsc};
 use std::time::Duration;
 
-use anyhow::{ensure, Context, Result};
+use anyhow::{Context, Result, ensure};
 use clap::Parser;
 use log::{debug, info, warn};
 use rustfft::FftPlanner;
 
 use rustradio::block::{Block, BlockRet};
 use rustradio::blocks::{UhdDevice, UhdSource};
-use rustradio::graph::{CancellationToken, GraphRunner, GraphBuildExt, GraphBuild, GraphStats};
+use rustradio::graph::{CancellationToken, GraphBuild, GraphBuildExt, GraphRunner, GraphStats};
 use rustradio::mtgraph::MTGraph;
 use rustradio::parse_frequency;
 use rustradio::stream::{ReadStream, TagValue};
 use rustradio::uhd;
 use rustradio::window::WindowType;
-use rustradio::{blockchain, Complex, Error};
+use rustradio::{Complex, Error, blockchain};
 
 const CHANNEL: usize = 0;
 const NANOS_PER_SECOND: u64 = 1_000_000_000;
@@ -837,9 +837,7 @@ impl Block for SurveySink {
         // the stream full long enough for the USRP transport to overflow.
         let available = input.slice();
         let samples = &available[..available.len().min(SURVEY_WORK_SAMPLES)];
-        let mut tags = input.tags()
-            .into_iter()
-            .peekable();
+        let mut tags = input.tags().into_iter().peekable();
         let mut anchor_time = self.next_time_ns;
         let mut anchor_pos = 0usize;
         let mut invalidate = false;
@@ -1533,16 +1531,20 @@ mod tests {
         )?;
         processor.record_lo_lock(0, uhd::TimeSpec::from_nanos(500_000_000))?;
         for time in [0, 250_000_000, 500_000_000, 750_000_000] {
-            assert!(processor
-                .process_sample(time, Complex::new(9.0, 0.0), false)?
-                .0
-                .is_none());
+            assert!(
+                processor
+                    .process_sample(time, Complex::new(9.0, 0.0), false)?
+                    .0
+                    .is_none()
+            );
         }
         for time in [1_000_000_000, 1_250_000_000, 1_500_000_000, 1_750_000_000] {
-            assert!(processor
-                .process_sample(time, Complex::new(1.0, 0.0), false)?
-                .0
-                .is_none());
+            assert!(
+                processor
+                    .process_sample(time, Complex::new(1.0, 0.0), false)?
+                    .0
+                    .is_none()
+            );
         }
         let (measurement, done) =
             processor.process_sample(2_000_000_000, Complex::new(2.0, 0.0), false)?;
@@ -1579,10 +1581,12 @@ mod tests {
             (1_500_000_000, 9.0),
             (1_750_000_000, 9.0),
         ] {
-            assert!(processor
-                .process_sample(time_ns, Complex::new(amplitude, 0.0), false)?
-                .0
-                .is_none());
+            assert!(
+                processor
+                    .process_sample(time_ns, Complex::new(amplitude, 0.0), false)?
+                    .0
+                    .is_none()
+            );
         }
 
         let (measurement, done) =
@@ -1817,7 +1821,7 @@ mod tests {
         )?;
 
         assert!(matches!(sink.work()?, BlockRet::Again));
-        let (remaining, _) = sink.src.read_buf()?;
+        let remaining = sink.src.read_buf()?;
         assert_eq!(remaining.len(), 1);
         Ok(())
     }
